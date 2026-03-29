@@ -1,0 +1,61 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main, prod]
+
+# To use a self-hosted runner, change 'ubuntu-latest' to 'self-hosted' below
+
+jobs:
+  ci:
+    name: Build Check
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'prod' && 'Production' || 'Development' }}
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'prod' && 'production' || 'development' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---- Railway Deploy ----
+      - name: Deploy to Railway
+        if: vars.DEPLOY_PLATFORM == 'railway'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          npm install -g @railway/cli
+          ENVIRONMENT=${{ github.ref_name == 'prod' && 'production' || 'development' }}
+
+          echo "Deploying backend to Railway ($ENVIRONMENT)..."
+          cd backend/app
+          railway up --environment $ENVIRONMENT --detach
+
+          echo "Deploying frontend to Railway ($ENVIRONMENT)..."
+          cd ../../frontend/app
+          railway up --environment $ENVIRONMENT --detach
+
+          echo "Deploy to Railway $ENVIRONMENT complete."
+
+      # ---- Zeabur Deploy ----
+      - name: Deploy to Zeabur
+        if: vars.DEPLOY_PLATFORM == 'zeabur'
+        env:
+          ZEABUR_TOKEN: ${{ secrets.ZEABUR_TOKEN }}
+        run: |
+          npm install -g zeabur
+          ENVIRONMENT=${{ github.ref_name == 'prod' && 'production' || 'development' }}
+
+          echo "Deploying to Zeabur ($ENVIRONMENT)..."
+          zeabur deploy --environment $ENVIRONMENT
+
+          echo "Deploy to Zeabur $ENVIRONMENT complete."
+
+      # ---- No platform configured ----
+      - name: Check platform
+        if: vars.DEPLOY_PLATFORM != 'railway' && vars.DEPLOY_PLATFORM != 'zeabur'
+        run: |
+          echo "::warning::DEPLOY_PLATFORM not set. Skipping deploy."
+          echo "Set it with: gh variable set DEPLOY_PLATFORM --body 'railway' (or 'zeabur')"

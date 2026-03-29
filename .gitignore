@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env*.local
+
+# Build outputs
+dist/
+.next/
+.turbo/
+
+# System
+.DS_Store
+Thumbs.db
+
+# IDE (keep AI rule files)
+.vscode/
+.idea/
+
+# Next.js generated
+next-env.d.ts
+
+# Docker
+*.log
